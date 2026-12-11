@@ -22,7 +22,6 @@ _LOGGER = logging.getLogger(__name__)
 
 API_URL = "https://airquality.googleapis.com/v1/currentConditions:lookup"
 FORECAST_URL = "https://airquality.googleapis.com/v1/forecast:lookup"
-SCAN_INTERVAL = timedelta(hours=3)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -50,7 +49,7 @@ class GoogleAQICoordinator(DataUpdateCoordinator[dict[str, Any]]):
             hass,
             _LOGGER,
             name="Google AQI",
-            update_interval=SCAN_INTERVAL,
+            update_interval=timedelta(hours=min(update_interval, forecast_interval)),
         )
         self._api_key = api_key
         self._latitude = latitude
@@ -118,14 +117,11 @@ class GoogleAQICoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     self._process_current_data(await response.json())
                     self._data["current_api_status"] = "successful"
                 else:
-                    _LOGGER.error(
-                        "Failed to fetch current AQI data: %s - %s",
-                        response.status,
-                        await response.text(),
-                    )
+                    _LOGGER.error("Google AQI current request failed (HTTP %s)", response.status)
                     self._data["current_api_status"] = "error"
         except Exception as err:  # pylint: disable=broad-except
-            _LOGGER.error("Error fetching current AQI data: %s", err)
+            # Exception messages may contain the request URL, including the API key.
+            _LOGGER.error("Error fetching current AQI data (%s)", type(err).__name__)
             self._data["current_api_status"] = "error"
 
     async def _fetch_forecast_data(self) -> None:
@@ -151,14 +147,11 @@ class GoogleAQICoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     self._process_forecast_data(await response.json())
                     self._data["forecast_api_status"] = "successful"
                 else:
-                    _LOGGER.error(
-                        "Failed to fetch forecast data: %s - %s",
-                        response.status,
-                        await response.text(),
-                    )
+                    _LOGGER.error("Google AQI forecast request failed (HTTP %s)", response.status)
                     self._data["forecast_api_status"] = "error"
         except Exception as err:  # pylint: disable=broad-except
-            _LOGGER.error("Error fetching forecast data: %s", err)
+            # Exception messages may contain the request URL, including the API key.
+            _LOGGER.error("Error fetching forecast data (%s)", type(err).__name__)
             self._data["forecast_api_status"] = "error"
 
     def _process_current_data(self, data: dict[str, Any]) -> None:
