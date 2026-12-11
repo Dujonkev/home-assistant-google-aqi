@@ -21,11 +21,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up the Google AQI component from a config entry."""
-    _LOGGER.info("Setting up Google AQI integration with config: %s", entry.data)
-
-    # Store the configuration data in hass.data for later use
+    # Never log or duplicate entry.data: it contains the Google API key.
     hass.data.setdefault(DOMAIN, {})
-    hass.data[DOMAIN][entry.entry_id] = entry.data
 
     # Forward the entry to the sensor platform
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -37,11 +34,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
     _LOGGER.info("Unloading Google AQI integration for entry: %s", entry.entry_id)
 
-    # Unload the platform
-    unload_ok = await hass.config_entries.async_forward_entry_unload(entry, "sensor")
-
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
-        # Remove the configuration from hass.data
         hass.data[DOMAIN].pop(entry.entry_id, None)
-
     return unload_ok
